@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DER Final — Banco de Dados TecnoVarejo (MySQL 8.0)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Transições suaves nos nós e linhas do SVG */
+    .entity-group {
+      cursor: pointer;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .rel-group {
+      transition: opacity 0.2s ease;
+    }
+    .dimmed {
+      opacity: 0.22;
+    }
+    .highlight-stroke {
+      filter: drop-shadow(0 6px 14px rgba(37, 99, 235, 0.22));
+    }
+    /* Estilos de impressão para gerar PDF limpo direto pelo navegador */
+    @media print {
+      @page {
+        size: landscape;
+        margin: 8mm;
+      }
+      body {
+        background: #ffffff !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #canvas-wrapper {
+        border: none !important;
+        box-shadow: none !important;
+        overflow: visible !important;
+        height: auto !important;
+      }
+      #der-svg {
+        width: 100% !important;
+        height: auto !important;
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Barra Superior de Controle, Legenda e Exportação -->
+  <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-[1800px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      
+      <!-- Identificação do Projeto -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold shadow-sm">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+            <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+              DER Final — Banco de Dados TecnoVarejo (MySQL 8.0)
+            </h1>
+            <span class="hidden md:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              10 Entidades • 3FN
+            </span>
+          </div>
+          <p class="text-xs text-slate-500">
+            Notação Pé-de-Galinha (Crow's Foot) • Clique em qualquer tabela para destacar relacionamentos e regras de negócio
+          </p>
+        </div>
+      </div>
+
+      <!-- Legenda de Chaves e Cardinalidades -->
+      <div class="flex flex-wrap items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
+        <span class="font-semibold text-slate-600 mr-1">Legenda:</span>
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold border border-amber-300">PK</span>
+        <span class="text-slate-600 mr-1">Chave Primária</span>
+
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold border border-blue-300">FK</span>
+        <span class="text-slate-600 mr-1">Estrangeira</span>
+
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-purple-100 text-purple-800 font-bold border border-purple-300">UK</span>
+        <span class="text-slate-600 mr-1">Única</span>
+
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-bold">NN</span>
+        <span class="text-slate-600 mr-2">Not Null</span>
+
+        <span class="border-l border-slate-300 pl-2 font-mono-code font-semibold text-slate-700">1:N</span>
+        <span class="text-slate-500">Um para Muitos</span>
+        <span class="font-mono-code font-semibold text-purple-700 ml-1">1:1</span>
+        <span class="text-slate-500">Um para Um</span>
+      </div>
+
+      <!-- Controles de Zoom e Botões de Exportação -->
+      <div class="flex items-center gap-2">
+        <div class="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200">
+          <button id="btn-zoom-out" title="Reduzir Zoom" class="px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-white hover:shadow-xs font-bold text-sm transition">−</button>
+          <span id="zoom-label" class="px-2 text-xs font-mono-code font-semibold text-slate-700 min-w-[48px] text-center">100%</span>
+          <button id="btn-zoom-in" title="Aumentar Zoom" class="px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-white hover:shadow-xs font-bold text-sm transition">+</button>
+          <button id="btn-zoom-reset" title="Ajustar à Tela" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-white hover:shadow-xs transition ml-0.5">Resetar</button>
+        </div>
+
+        <button id="btn-export-png" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Exportar PNG (Alta Resolução)
+        </button>
+
+        <button id="btn-print-pdf" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          Imprimir / Salvar PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Área Principal: Canvas SVG + Painel Lateral de Apoio à Apresentação -->
+  <main class="flex-1 flex flex-col lg:flex-row max-w-[1800px] w-full mx-auto p-3 sm:p-4 gap-4">
+    
+    <!-- Container do Diagrama Vetorial -->
+    <div id="canvas-wrapper" class="flex-1 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-auto relative flex items-start justify-center p-2">
+      <div id="svg-stage" class="origin-top-left transition-transform duration-150">
+        <svg id="der-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1020" width="1600" height="1020" class="block select-none">
+          <defs>
+            <!-- Gradientes sutis para cabeçalhos e fundos -->
+            <linearGradient id="bg-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="100%" stop-color="#f8fafc" />
+            </linearGradient>
+            <filter id="card-shadow" x="-5%" y="-5%" width="110%" height="112%">
+              <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07" />
+            </filter>
+            <!-- Padrão de grade técnica bem suave -->
+            <pattern id="tech-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+              <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#f1f5f9" stroke-width="1" />
+            </pattern>
+          </defs>
+
+          <!-- Fundo Vetorial -->
+          <rect x="0" y="0" width="1600" height="1020" fill="url(#bg-grad)" />
+          <rect x="0" y="0" width="1600" height="1020" fill="url(#tech-grid)" />
+
+          <!-- Cabeçalho Interno do Diagrama (Sai junto no PNG / PDF) -->
+          <rect x="24" y="18" width="1552" height="58" rx="12" fill="#0f172a" />
+          <text x="46" y="45" fill="#ffffff" font-family="Inter, sans-serif" font-size="18" font-weight="700">
+            DIAGRAMA ENTIDADE-RELACIONAMENTO (DER) — BANCO DE DADOS RELACIONAL TECNOVAREJO
+          </text>
+          <text x="46" y="64" fill="#94a3b8" font-family="Inter, sans-serif" font-size="12" font-weight="500">
+            SGBD: MySQL 8.0 CE • Engine: InnoDB • Charset: utf8mb4 • Modelo Normalizado (3FN) • 10 Entidades e 9 Relacionamentos
+          </text>
+
+          <!-- Mini Legenda Embutida no Topo Direito do SVG -->
+          <g transform="translate(1070, 31)">
+            <rect x="0" y="0" width="32" height="20" rx="4" fill="#fef3c7" stroke="#f59e0b" stroke-width="1" />
+            <text x="16" y="14" text-anchor="middle" fill="#92400e" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">PK</text>
+            <text x="38" y="14" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="11">Primária</text>
+
+            <rect x="95" y="0" width="32" height="20" rx="4" fill="#dbeafe" stroke="#3b82f6" stroke-width="1" />
+            <text x="111" y="14" text-anchor="middle" fill="#1e40af" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">FK</text>
+            <text x="133" y="14" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="11">Estrangeira</text>
+
+            <rect x="205" y="0" width="32" height="20" rx="4" fill="#f3e8ff" stroke="#a855f7" stroke-width="1" />
+            <text x="221" y="14" text-anchor="middle" fill="#6b21a8" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">UK</text>
+            <text x="243" y="14" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="11">Única</text>
+
+            <rect x="285" y="0" width="32" height="20" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1" />
+            <text x="301" y="14" text-anchor="middle" fill="#334155" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">NN</text>
+            <text x="323" y="14" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="11">Not Null</text>
+
+            <text x="385" y="14" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">1:N  |  1:1</text>
+          </g>
+
+          <!-- ZONAS DE DOMÍNIO (Agrupamento Visual Limpo) -->
+          <!-- Domínio 1: Clientes & Endereços -->
+          <rect x="24" y="92" width="445" height="870" rx="16" fill="#eff6ff" fill-opacity="0.45" stroke="#bfdbfe" stroke-width="1.5" stroke-dasharray="6 4" />
+          <rect x="40" y="104" width="245" height="26" rx="8" fill="#dbeafe" />
+          <text x="162" y="121" text-anchor="middle" fill="#1e40af" font-family="Inter, sans-serif" font-size="12" font-weight="700" letter-spacing="0.4">
+            DOMÍNIO 1: CLIENTES &amp; ENDEREÇOS
+          </text>
+
+          <!-- Domínio 2: Pedidos, Itens & Pagamentos -->
+          <rect x="489" y="92" width="540" height="870" rx="16" fill="#f0fdf4" fill-opacity="0.45" stroke="#bbf7d0" stroke-width="1.5" stroke-dasharray="6 4" />
+          <rect x="505" y="104" width="315" height="26" rx="8" fill="#dcfce7" />
+          <text x="662" y="121" text-anchor="middle" fill="#166534" font-family="Inter, sans-serif" font-size="12" font-weight="700" letter-spacing="0.4">
+            DOMÍNIO 2: PEDIDOS, CANAIS &amp; PAGAMENTOS
+          </text>
+
+          <!-- Domínio 3: Catálogo, Fornecedores & Estoque -->
+          <rect x="1049" y="92" width="527" height="870" rx="16" fill="#faf5ff" fill-opacity="0.45" stroke="#e9d5ff" stroke-width="1.5" stroke-dasharray="6 4" />
+          <rect x="1065" y="104" width="335" height="26" rx="8" fill="#f3e8ff" />
+          <text x="1232" y="121" text-anchor="middle" fill="#6b21a8" font-family="Inter, sans-serif" font-size="12" font-weight="700" letter-spacing="0.4">
+            DOMÍNIO 3: CATÁLOGO, FORNECEDORES &amp; ESTOQUE
+          </text>
+
+          <!-- Camadas Dinâmicas para Linhas de Relacionamento e Entidades -->
+          <g id="relationships-layer"></g>
+          <g id="entities-layer"></g>
+
+          <!-- Rodapé Informativo do Diagrama -->
+          <rect x="24" y="974" width="1552" height="30" rx="8" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1" />
+          <text x="40" y="993" fill="#475569" font-family="Inter, sans-serif" font-size="11" font-weight="500">
+            Views Implementadas: vw_relatorio_vendas (pedido + cliente + canal_venda)  •  vw_alerta_estoque (estoque + produto + fornecedor)
+          </text>
+          <text x="1560" y="993" text-anchor="end" fill="#475569" font-family="Inter, sans-serif" font-size="11" font-weight="600">
+            Projeto Integrador TecnoVarejo • Entrega Final
+          </text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Painel Lateral Interativo (Guia de Apresentação para o Avaliador) -->
+    <aside class="no-print w-full lg:w-[360px] xl:w-[390px] bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col justify-between gap-4">
+      <div id="inspector-content" class="space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600">Inspetor de Entidade</span>
+            <h2 id="insp-title" class="text-lg font-bold text-slate-900">Visão Geral do Schema</h2>
+          </div>
+          <button id="btn-clear-selection" class="hidden text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
+            Limpar Seleção
+          </button>
+        </div>
+
+        <p id="insp-desc" class="text-xs leading-relaxed text-slate-600">
+          Passe o mouse ou clique sobre qualquer uma das <strong>10 entidades</strong> no diagrama ao lado para isolar suas chaves estrangeiras, destacar suas cardinalidades e visualizar a justificativa de modelagem para explicar ao avaliador.
+        </p>
+
+        <!-- Lista Rápida de Entidades para Clique Direto -->
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Navegação Rápida (10 Entidades)</h3>
+          <div id="quick-entity-pills" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Detalhes Dinâmicos da Entidade Selecionada -->
+        <div id="insp-details" class="hidden space-y-3 pt-2 border-t border-slate-100">
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+            <span class="text-[11px] font-bold text-slate-500 uppercase">Regra de Negócio &amp; Normalização</span>
+            <p id="insp-rule" class="text-xs text-slate-700 mt-1 leading-relaxed"></p>
+          </div>
+
+          <div>
+            <span class="text-[11px] font-bold text-slate-500 uppercase">Relacionamentos Vinculados</span>
+            <ul id="insp-rels" class="mt-1.5 space-y-1.5 text-xs"></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card de Dicas para Apresentação -->
+      <div class="bg-blue-50/80 border border-blue-200 rounded-xl p-3.5 text-xs text-blue-900 space-y-1.5">
+        <div class="font-bold flex items-center gap-1.5">
+          <span>💡 Dica para a Apresentação (2 min DER):</span>
+        </div>
+        <ul class="list-disc pl-4 space-y-1 text-blue-800/90 text-[11px] leading-relaxed">
+          <li><strong>3FN aplicada:</strong> Separação de <code>endereco_cliente</code> e <code>pagamento</code> evita duplicidade cadastral.</li>
+          <li><strong>Histórico fiel:</strong> <code>item_pedido</code> guarda <code>Preco_Unitario_Historico</code> para proteger pedidos antigos de reajustes.</li>
+          <li><strong>Relação 1:1:</strong> <code>estoque</code> possui <code>UNIQUE KEY (uk_estoque_produto)</code> em <code>ID_Produto</code>.</li>
+        </ul>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    /**
+     * Definição exata das 10 entidades conforme o arquivo tecnovarejofinal.sql
+     * Coordenadas planejadas em grade 1600x1020 para zero cruzamento confuso de linhas.
+     */
+    const ENTITIES = [
+      // ================= DOMÍNIO 1: CLIENTES & ENDEREÇOS (Esquerda) =================
+      {
+        id: 'cliente',
+        name: 'cliente',
+        domain: 'Domínio 1 • Clientes',
+        headerColor: '#1d4ed8',
+        x: 52,
+        y: 165,
+        width: 390,
+        rule: 'Centraliza os dados cadastrais dos compradores (PF e PJ) e o saldo do programa de fidelidade (Pontos_Fidelidade). Possui restrições UNIQUE em CPF_CNPJ e Email para evitar cadastros duplicados.',
+        columns: [
+          { name: 'ID_Cliente', type: 'INT', badges: ['PK', 'AI', 'NN'] },
+          { name: 'Nome_Completo', type: 'VARCHAR(100)', badges: [] },
+          { name: 'CPF_CNPJ', type: 'VARCHAR(14)', badges: ['UK'] },
+          { name: 'Email', type: 'VARCHAR(100)', badges: ['UK'] },
+          { name: 'Telefone', type: 'VARCHAR(11)', badges: [] },
+          { name: 'Data_Nascimento', type: 'DATE', badges: [] },
+          { name: 'Pontos_Fidelidade', type: 'INT', badges: [] }
+        ]
+      },
+      {
+        id: 'endereco_cliente',
+        name: 'endereco_cliente',
+        domain: 'Domínio 1 • Clientes',
+        headerColor: '#2563eb',
+        x: 52,
+        y: 520,
+        width: 390,
+        rule: 'Normaliza os endereços na 3FN, permitindo que um mesmo cliente cadastre múltiplos endereços distintos (Entrega e Cobrança, validados via CHECK constraint) sem repetir dados pessoais.',
+        columns: [
+          { name: 'ID_Endereco', type: 'INT', badges: ['PK', 'AI', 'NN'] },
+          { name: 'ID_Cliente', type: 'INT', badges: ['FK', 'NN'] },
+          { name: 'Logradouro', type: 'VARCHAR(150)', badges: ['NN'] },
+          { name: 'Numero', type: 'VARCHAR(20)', badges: ['NN'] },
+          { name: 'Complemento', type: 'VARCHAR(100)', badges: [] },
+          { name: 'Bairro', type: 'VARCHAR(100)', badges: ['NN'] },
+          { name: 'Cidade', type: 'VARCHAR(100)', badges: ['NN'] },
+          { name: 'Estado', type: 'CHAR(2)', badges: ['NN'] },
+          { name: 'CEP', type: 'VARCHAR(9)', badges: ['NN'] },
+          { name: 'Tipo_Endereco', type: 'VARCHAR(20)', badges: ['NN'] }
+        ]
+      },
+
+      // ================= DOMÍNIO 2: PEDIDOS, CANAIS & PAGAMENTOS (Centro) =================
+      {
+        id: 'canal_venda',
+        name: 'canal_venda',
+        domain: 'Domínio 2 • Vendas',
+        headerColor: '#15803d',
+        x: 564,
+        y: 165,
+        width: 390,
+        rule: 'Identifica a origem multicanal de cada pedido (Loja Virtual, App Mobile, WhatsApp, Marketplaces, Loja Física), permitindo análise estratégica de desempenho por canal.',
+        columns: [
+          { name: 'ID_Canal', type: 'INT', badges: ['PK', 'AI', 'NN'] },
+          { name: 'Nome_Canal', type: 'VARCHAR(200)', badges: [] }
+        ]
+      },
+      {
+        id: 'pedido',
+        name: 'pedido',
+        domain: 'Domínio 2 • Vendas',
+        headerColor: '#166534',
+        x: 564,
+        y: 335,
+        width: 390,
+        rule: 'Entidade central transacional que consolida cliente, canal, data/hora exata, status operacional e valores financeiros (Valor_Total = Valor_Produtos + Valor_Frete - Valor_Desconto).',
+        columns: [
+          { name: 'ID_Pedido', type: 'INT', badges: ['PK', 'AI', 'NN'] },
+          { name: 'ID_Cliente', type: 'INT', badges: ['FK'] },
+          { name: 'ID_Canal', type: 'INT', badges: ['FK'] },
+          { name: 'Data_Hora_Pedido', type: 'DATETIME', badges: [] },
+          { name: 'Status_Pedido', type: 'VARCHAR(15)', badges: [] },
+          { name: 'Valor_Produtos', type: 'DECIMAL(10,2)', badges: [] },
+          { name: 'Valor_Frete', type: 'DECIMAL(10,2)', badges: [] },
+          { name: 'Valor_Desconto', type: 'DECIMAL(10,2)', badges: [] },
+          { name: 'Valor_Total', type: 'DECIMAL(10,2)', badges: [] }
+        ]
+      },
+      {
+        id: 'pagamento',
+        name: 'pagamento',
+        domain: 'Domínio 2 • Financeiro',
+        headerColor: '#0f766e',
+        x: 564,
+        y: 715,
+        width: 390,
+        rule: 'Desacopla o ciclo financeiro do pedido, registrando a forma de pagamento (PIX, Boleto, Cartão Crédito/Débito), status de aprovação, data da liquidação e código de transação.',
+        columns: [
+          { name: 'ID_Pagamento', type: 'INT', badges: ['PK', 'AI', 'NN'] },
+          { name: 'ID_Pedido', type: 'INT', badges: ['FK'] },
+          { name: 'Forma_Pagamento', type: 'VARCHAR(25)', badges: [] },
+          { name: 'Status_Pagamento', type: 'VARCHAR(15)', badges: [] },
+          { name: 'Data_Pagamento', type: 'DATETIME', badges: [] },
+          { name: 'Codigo_Transacao', type: 'VARCHAR(100)', badges: [] }
+        ]
+      },
+
+      // ================= DOMÍNIO 3: CATÁLOGO, FORNECEDORES & ESTOQUE (Direita) =================
+      {
+        id: 'categoria',
+        name: 'categoria',
+        domain: 'Domínio 3 • Catálogo',
+        headerColor: '#7e22ce',
+        x: 1125,
+        y: 165,
+        width: 415,
+        rule: 'Organiza o catálogo de tecnologia em 41 segmentos especializados, facilitando filtros na loja, navegação e relatórios de faturamento por linha de produto.',
+        columns: [
+          { name: 'ID_Categoria', type: 'INT', badges: ['PK', 'AI', 'NN'] },
+          { name: 'Nome_Categoria', type: 'VARCHAR(100)', badges: [] },
+          { name: 'Descricao', type: 'VARCHAR(255)', badges: [] }
+        ]
+      },
+      {
+        id: 'produto',
+        name: 'produto',
+        domain: 'Domínio 3 • Catálogo',
+        headerColor: '#6b21a8',
+        x: 1125,
+        y: 325,
+        width: 415,
+        rule: 'Armazena especificações técnicas, preço de venda e preço de custo de cada item do catálogo, relacionando-se com categoria, fornecedor, estoque e itens de pedido.',
+        columns: [
+          { name: 'ID_Produto', type: 'INT', badges: ['PK', 'AI', 'NN'] },
+          { name: 'ID_Categoria', type: 'INT', badges: ['FK'] },
+          { name: 'ID_Fornecedor', type: 'INT', badges: ['FK'] },
+          { name: 'Nome_Produto', type: 'VARCHAR(100)', badges: [] },
+          { name: 'Descricao_Tecnica', type: 'TEXT', badges: [] },
+          { name: 'Preco_Venda', type: 'DECIMAL(10,2)', badges: [] },
+          { name: 'Preco_Custo', type: 'DECIMAL(10,2)', badges: [] }
+        ]
+      },
+      {
+        id: 'fornecedor',
+        name: 'fornecedor',
+        domain: 'Domínio 3 • Suprimentos',
+        headerColor: '#581c87',
+        x: 1125,
+        y: 590,
+        width: 415,
+        rule: 'Mantém os parceiros homologados de suprimentos com CNPJ único (UNIQUE), razão social e contatos comerciais para reposição automática quando o estoque atinge o nível mínimo.',
+        columns: [
+          { name: 'ID_Fornecedor', type: 'INT', badges: ['PK', 'AI', 'NN'] },
+          { name: 'Razao_Social', type: 'VARCHAR(150)', badges: ['NN'] },
+          { name: 'Nome_Fantasia', type: 'VARCHAR(150)', badges: [] },
+          { name: 'CNPJ', type: 'VARCHAR(18)', badges: ['UK', 'NN'] },
+          { name: 'Email_Contato', type: 'VARCHAR(150)', badges: ['NN'] },
+          { name: 'Telefone_Contato', type: 'VARCHAR(20)', badges: [] }
+        ]
+      },
+      {
+        id: 'item_pedido',
+        name: 'item_pedido',
+        domain: 'Domínio 2/3 • Associativa',
+        headerColor: '#b45309',
+        x: 1125,
+        y: 805,
+        width: 415,
+        rule: 'Tabela associativa que resolve o relacionamento N:N entre pedido e produto. Guarda Preco_Unitario_Historico para garantir que reajustes futuros não alterem o valor de vendas passadas.',
+        columns: [
+          { name: 'ID_Item_Pedido', type: 'INT', badges: ['PK', 'AI', 'NN'] },
+          { name: 'ID_Pedido', type: 'INT', badges: ['FK'] },
+          { name: 'ID_Produto', type: 'INT', badges: ['FK'] },
+          { name: 'Quantidade', type: 'INT', badges: ['NN'] },
+          { name: 'Preco_Unitario_Historico', type: 'DECIMAL(10,2)', badges: ['NN'] }
+        ]
+      },
+      {
+        id: 'estoque',
+        name: 'estoque',
+        domain: 'Domínio 3 • Logística',
+        headerColor: '#9333ea',
+        x: 685,
+        y: 960, // Reposicionada abaixo para roteamento limpo -> ajustada para caber perfeitamente em 1020px:
+        width: 390,
+        rule: 'Relação 1:1 estrita com produto (garantida por uk_estoque_produto). Controla saldo disponível, unidades reservadas em pedidos abertos e gatilho de reposição (Nivel_Minimo).',
+        columns: [
+          { name: 'ID_Estoque', type: 'INT', badges: ['PK', 'AI', 'NN'] },
+          { name: 'ID_Produto', type: 'INT', badges: ['FK', 'UK'] },
+          { name: 'Quantidade_Disponivel', type: 'INT', badges: [] },
+          { name: 'Quantidade_Reservada', type: 'INT', badges: [] },
+          { name: 'Nivel_Minimo', type: 'INT', badges: [] }
+        ]
+      }
+    ];
+
+    // Ajuste fino de posição vertical de 'estoque' para caber com folga acima do rodapé (y=974)
+    const estoqueEntity = ENTITIES.find(e => e.id === 'estoque');
+    estoqueEntity.x = 52;
+    estoqueEntity.y = 815;
+    estoqueEntity.width = 390;
+
+    /**
+     * Definição dos 9 relacionamentos exatos com rotas ortogonais limpas (zero sobreposição)
+     * e símbolos Pé-de-Galinha (Crow's Foot)
+     */
+    const RELATIONSHIPS = [
+      {
+        id: 'fk_cliente_endereco',
+        from: 'cliente',
+        to: 'endereco_cliente',
+        cardinality: '1:N',
+        fromCard: '1',
+        toCard: 'N',
+        label: 'fk_cliente_endereco (1:N)',
+        color: '#2563eb',
+        // Sai da base de cliente (x=247, y=387) e entra no topo de endereco_cliente (x=247, y=520)
+        points: [
+          { x: 247, y: 387 },
+          { x: 247, y: 520 }
+        ],
+        fromDir: 'down',
+        toDir: 'up',
+        labelPos: { x: 256, y: 458 }
+      },
+      {
+        id: 'fk_cliente_pedido',
+        from: 'cliente',
+        to: 'pedido',
+        cardinality: '1:N',
+        fromCard: '1',
+        toCard: 'N',
+        label: 'fk_cliente_pedido (1:N)',
+        color: '#2563eb',
+        // Sai da direita de cliente (x=442, y=260) -> canal vertical x=505 -> entra na esquerda de pedido (x=564, y=412)
+        points: [
+          { x: 442, y: 260 },
+          { x: 505, y: 260 },
+          { x: 505, y: 412 },
+          { x: 564, y: 412 }
+        ],
+        fromDir: 'right',
+        toDir: 'left',
+        labelPos: { x: 448, y: 248 }
+      },
+      {
+        id: 'fk_canal_pedido',
+        from: 'canal_venda',
+        to: 'pedido',
+        cardinality: '1:N',
+        fromCard: '1',
+        toCard: 'N',
+        label: 'fk_canal_pedido (1:N)',
+        color: '#16a34a',
+        // Sai da base de canal_venda (x=759, y=263) -> entra no topo de pedido (x=759, y=335)
+        points: [
+          { x: 759, y: 263 },
+          { x: 759, y: 335 }
+        ],
+        fromDir: 'down',
+        toDir: 'up',
+        labelPos: { x: 768, y: 303 }
+      },
+      {
+        id: 'fk_pedido_pagamento',
+        from: 'pedido',
+        to: 'pagamento',
+        cardinality: '1:N',
+        fromCard: '1',
+        toCard: 'N',
+        label: 'fk_pedido_pagamento (1:N)',
+        color: '#0d9488',
+        // Sai da base de pedido (x=759, y=624) -> entra no topo de pagamento (x=759, y=715)
+        points: [
+          { x: 759, y: 624 },
+          { x: 759, y: 715 }
+        ],
+        fromDir: 'down',
+        toDir: 'up',
+        labelPos: { x: 768, y: 672 }
+      },
+      {
+        id: 'fk_pedido_item_pedido',
+        from: 'pedido',
+        to: 'item_pedido',
+        cardinality: '1:N',
+        fromCard: '1',
+        toCard: 'N',
+        label: 'fk_pedido_item_pedido (1:N)',
+        color: '#d97706',
+        // Sai da direita de pedido (x=954, y=560) -> canal vertical x=1015 -> desce até y=880 -> entra na esquerda de item_pedido (x=1125, y=880)
+        points: [
+          { x: 954, y: 560 },
+          { x: 1015, y: 560 },
+          { x: 1015, y: 880 },
+          { x: 1125, y: 880 }
+        ],
+        fromDir: 'right',
+        toDir: 'left',
+        labelPos: { x: 962, y: 868 }
+      },
+      {
+        id: 'fk_produto_item_pedido',
+        from: 'produto',
+        to: 'item_pedido',
+        cardinality: '1:N',
+        fromCard: '1',
+        toCard: 'N',
+        label: 'fk_produto_item_pedido (1:N)',
+        color: '#d97706',
+        // Sai da esquerda de produto (x=1125, y=495) -> canal x=1075 -> desce até y=912 -> entra na esquerda de item_pedido (x=1125, y=912)
+        points: [
+          { x: 1125, y: 495 },
+          { x: 1075, y: 495 },
+          { x: 1075, y: 912 },
+          { x: 1125, y: 912 }
+        ],
+        fromDir: 'left',
+        toDir: 'left',
+        labelPos: { x: 1068, y: 710 },
+        labelAnchor: 'end'
+      },
+      {
+        id: 'fk_categoria_produto',
+        from: 'categoria',
+        to: 'produto',
+        cardinality: '1:N',
+        fromCard: '1',
+        toCard: 'N',
+        label: 'fk_categoria_produto (1:N)',
+        color: '#7e22ce',
+        // Sai da base de categoria (x=1332, y=263) -> entra no topo de produto (x=1332, y=325)
+        points: [
+          { x: 1332, y: 263 },
+          { x: 1332, y: 325 }
+        ],
+        fromDir: 'down',
+        toDir: 'up',
+        labelPos: { x: 1342, y: 298 }
+      },
+      {
+        id: 'fk_fornecedor_produto',
+        from: 'fornecedor',
+        to: 'produto',
+        cardinality: '1:N',
+        fromCard: '1',
+        toCard: 'N',
+        label: 'fk_fornecedor_produto (1:N)',
+        color: '#6b21a8',
+        // Sai do topo de fornecedor (x=1332, y=590) -> entra na base de produto (x=1332, y=542)
+        points: [
+          { x: 1332, y: 590 },
+          { x: 1332, y: 542 }
+        ],
+        fromDir: 'up',
+        toDir: 'down',
+        labelPos: { x: 1342, y: 571 }
+      },
+      {
+        id: 'fk_produto_estoque',
+        from: 'produto',
+        to: 'estoque',
+        cardinality: '1:1',
+        fromCard: '1',
+        toCard: '1',
+        label: 'fk_produto_estoque / uk_estoque_produto (1:1)',
+        color: '#9333ea',
+        // Sai da esquerda de produto (x=1125, y=455) -> canal x=1045 -> desce até y=942 -> vai à esquerda até x=442, y=890
+        points: [
+          { x: 1125, y: 455 },
+          { x: 1045, y: 455 },
+          { x: 1045, y: 942 },
+          { x: 485, y: 942 },
+          { x: 485, y: 890 },
+          { x: 442, y: 890 }
+        ],
+        fromDir: 'left',
+        toDir: 'right',
+        labelPos: { x: 765, y: 932 },
+        labelAnchor: 'middle'
+      }
+    ];
+
+    const HEADER_H = 34;
+    const ROW_H = 24;
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
+    function createSvgEl(tag, attrs = {}) {
+      const el = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, v);
+      }
+      return el;
+    }
+
+    /**
+     * Desenha terminação Pé-de-Galinha (Crow's Foot) para lado '1' ou lado 'N'
+     */
+    function drawCrowFootMarker(container, point, dir, type, color) {
+      const g = createSvgEl('g');
+      const len = 12;
+      const spread = 6;
+
+      // Vetor unitário apontando PARA FORA da tabela (na direção da linha)
+      let dx = 0, dy = 0;
+      if (dir === 'right') dx = 1;
+      if (dir === 'left') dx = -1;
+      if (dir === 'down') dy = 1;
+      if (dir === 'up') dy = -1;
+
+      // Perpendicular
+      const px = -dy;
+      const py = dx;
+
+      if (type === '1') {
+        // Duas barras perpendiculares indicando obrigatoriedade/unicidade (1 e somente 1)
+        const d1 = 6;
+        const d2 = 11;
+        g.appendChild(createSvgEl('line', {
+          x1: point.x + dx * d1 + px * spread,
+          y1: point.y + dy * d1 + py * spread,
+          x2: point.x + dx * d1 - px * spread,
+          y2: point.y + dy * d1 - py * spread,
+          stroke: color,
+          'stroke-width': 2.2,
+          'stroke-linecap': 'round'
+        }));
+        g.appendChild(createSvgEl('line', {
+          x1: point.x + dx * d2 + px * spread,
+          y1: point.y + dy * d2 + py * spread,
+          x2: point.x + dx * d2 - px * spread,
+          y2: point.y + dy * d2 - py * spread,
+          stroke: color,
+          'stroke-width': 2.2,
+          'stroke-linecap': 'round'
+        }));
+      } else {
+        // Pé de galinha (3 hastes abrindo na borda da tabela + barra)
+        const baseX = point.x + dx * len;
+        const baseY = point.y + dy * len;
+
+        // Haste superior/esquerda
+        g.appendChild(createSvgEl('line', {
+          x1: baseX,
+          y1: baseY,
+          x2: point.x + px * spread,
+          y2: point.y + py * spread,
+          stroke: color,
+          'stroke-width': 2.2,
+          'stroke-linecap': 'round'
+        }));
+        // Haste inferior/direita
+        g.appendChild(createSvgEl('line', {
+          x1: baseX,
+          y1: baseY,
+          x2: point.x - px * spread,
+          y2: point.y - py * spread,
+          stroke: color,
+          'stroke-width': 2.2,
+          'stroke-linecap': 'round'
+        }));
+        // Barra transversal de multiplicidade
+        g.appendChild(createSvgEl('line', {
+          x1: baseX + px * spread,
+          y1: baseY + py * spread,
+          x2: baseX - px * spread,
+          y2: baseY - py * spread,
+          stroke: color,
+          'stroke-width': 2,
+          'stroke-linecap': 'round'
+        }));
+      }
+
+      container.appendChild(g);
+    }
+
+    /**
+     * Renderiza todas as entidades no SVG
+     */
+    function renderEntities() {
+      const layer = document.getElementById('entities-layer');
+      layer.innerHTML = '';
+
+      ENTITIES.forEach(ent => {
+        const totalH = HEADER_H + ent.columns.length * ROW_H + 8;
+        ent.height = totalH;
+
+        const g = createSvgEl('g', {
+          class: 'entity-group',
+          'data-entity': ent.id,
+          transform: `translate(${ent.x}, ${ent.y})`
+        });
+
+        // Cartão principal
+        g.appendChild(createSvgEl('rect', {
+          x: 0,
+          y: 0,
+          width: ent.width,
+          height: totalH,
+          rx: 10,
+          fill: '#ffffff',
+          stroke: ent.headerColor,
+          'stroke-width': 2,
+          filter: 'url(#card-shadow)'
+        }));
+
+        // Cabeçalho colorido arredondado no topo
+        g.appendChild(createSvgEl('path', {
+          d: `M 0 10 Q 0 0 10 0 L ${ent.width - 10} 0 Q ${ent.width} 0 ${ent.width} 10 L ${ent.width} ${HEADER_H} L 0 ${HEADER_H} Z`,
+          fill: ent.headerColor
+        }));
+
+        // Ícone de tabela no cabeçalho
+        g.appendChild(createSvgEl('rect', {
+          x: 12,
+          y: 10,
+          width: 14,
+          height: 14,
+          rx: 3,
+          fill: 'none',
+          stroke: '#ffffff',
+          'stroke-width': 1.6
+        }));
+        g.appendChild(createSvgEl('line', {
+          x1: 12, y1: 15, x2: 26, y2: 15,
+          stroke: '#ffffff', 'stroke-width': 1.4
+        }));
+
+        // Nome da Tabela
+        const titleText = createSvgEl('text', {
+          x: 34,
+          y: 22,
+          fill: '#ffffff',
+          'font-family': 'JetBrains Mono, monospace',
+          'font-size': 13.5,
+          'font-weight': 700
+        });
+        titleText.textContent = ent.name;
+        g.appendChild(titleText);
+
+        // Tag de Domínio discreta à direita do cabeçalho
+        const domainText = createSvgEl('text', {
+          x: ent.width - 12,
+          y: 21,
+          'text-anchor': 'end',
+          fill: 'rgba(255,255,255,0.82)',
+          'font-family': 'Inter, sans-serif',
+          'font-size': 10,
+          'font-weight': 600
+        });
+        domainText.textContent = ent.domain.split('•')[1].trim();
+        g.appendChild(domainText);
+
+        // Linhas dos atributos
+        ent.columns.forEach((col, idx) => {
+          const rowY = HEADER_H + 4 + idx * ROW_H;
+
+          // Zebra striping sutil
+          if (idx % 2 === 1) {
+            g.appendChild(createSvgEl('rect', {
+              x: 2,
+              y: rowY,
+              width: ent.width - 4,
+              height: ROW_H,
+              fill: '#f8fafc'
+            }));
+          }
+
+          // Destaque sutil na linha de PK
+          if (col.badges.includes('PK')) {
+            g.appendChild(createSvgEl('rect', {
+              x: 2,
+              y: rowY,
+              width: ent.width - 4,
+              height: ROW_H,
+              fill: '#fffbeb'
+            }));
+          }
+
+          // Badges (PK, FK, UK, NN)
+          let badgeX = 10;
+          const badgeStyles = {
+            PK: { bg: '#fef3c7', border: '#f59e0b', text: '#92400e', w: 22 },
+            FK: { bg: '#dbeafe', border: '#3b82f6', text: '#1e40af', w: 22 },
+            UK: { bg: '#f3e8ff', border: '#a855f7', text: '#6b21a8', w: 22 },
+            AI: { bg: '#e0f2fe', border: '#0ea5e9', text: '#0369a1', w: 20 },
+            NN: { bg: '#f1f5f9', border: '#94a3b8', text: '#334155', w: 22 }
+          };
+
+          col.badges.forEach(b => {
+            const st = badgeStyles[b];
+            if (!st) return;
+            g.appendChild(createSvgEl('rect', {
+              x: badgeX,
+              y: rowY + 4,
+              width: st.w,
+              height: 15,
+              rx: 3,
+              fill: st.bg,
+              stroke: st.border,
+              'stroke-width': 0.9
+            }));
+            const bt = createSvgEl('text', {
+              x: badgeX + st.w / 2,
+              y: rowY + 14.5,
+              'text-anchor': 'middle',
+              fill: st.text,
+              'font-family': 'JetBrains Mono, monospace',
+              'font-size': 8.5,
+              'font-weight': 700
+            });
+            bt.textContent = b;
+            g.appendChild(bt);
+            badgeX += st.w + 3;
+          });
+
+          // Nome da Coluna
+          const colNameX = Math.max(badgeX + 4, 86);
+          const colText = createSvgEl('text', {
+            x: colNameX,
+            y: rowY + 15.5,
+            fill: col.badges.includes('PK') ? '#0f172a' : '#1e293b',
+            'font-family': 'JetBrains Mono, monospace',
+            'font-size': 11.5,
+            'font-weight': col.badges.includes('PK') || col.badges.includes('FK') ? 600 : 400
+          });
+          colText.textContent = col.name;
+          g.appendChild(colText);
+
+          // Tipo de Dado MySQL alinhado à direita
+          const typeText = createSvgEl('text', {
+            x: ent.width - 12,
+            y: rowY + 15.5,
+            'text-anchor': 'end',
+            fill: '#64748b',
+            'font-family': 'JetBrains Mono, monospace',
+            'font-size': 10.5,
+            'font-weight': 500
+          });
+          typeText.textContent = col.type;
+          g.appendChild(typeText);
+        });
+
+        // Eventos interativos
+        g.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectEntity(ent.id);
+        });
+
+        layer.appendChild(g);
+      });
+    }
+
+    /**
+     * Renderiza todas as linhas de relacionamento com Pé-de-Galinha e rótulos
+     */
+    function renderRelationships() {
+      const layer = document.getElementById('relationships-layer');
+      layer.innerHTML = '';
+
+      RELATIONSHIPS.forEach(rel => {
+        const g = createSvgEl('g', {
+          class: 'rel-group',
+          'data-rel': rel.id,
+          'data-from': rel.from,
+          'data-to': rel.to
+        });
+
+        // Constrói o path ortogonal
+        const d = rel.points
+          .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`)
+          .join(' ');
+
+        // Linha branca de contorno para leitura nítida caso passe perto de outra linha
+        g.appendChild(createSvgEl('path', {
+          d,
+          fill: 'none',
+          stroke: '#ffffff',
+          'stroke-width': 5,
+          'stroke-linejoin': 'round'
+        }));
+
+        // Linha principal do relacionamento
+        g.appendChild(createSvgEl('path', {
+          d,
+          fill: 'none',
+          stroke: rel.color,
+          'stroke-width': 2.2,
+          'stroke-linejoin': 'round',
+          'stroke-dasharray': rel.cardinality === '1:1' ? '6 3' : 'none'
+        }));
+
+        // Marcadores Pé-de-Galinha nas extremidades
+        const startPt = rel.points[0];
+        const endPt = rel.points[rel.points.length - 1];
+        drawCrowFootMarker(g, startPt, rel.fromDir, rel.fromCard, rel.color);
+        drawCrowFootMarker(g, endPt, rel.toDir, rel.toCard, rel.color);
+
+        // Rótulo da Constraint FK + Cardinalidade
+        const anchor = rel.labelAnchor || 'start';
+        const pillWidth = rel.label.length * 6.4 + 14;
+        let pillX = rel.labelPos.x - 6;
+        if (anchor === 'end') pillX = rel.labelPos.x - pillWidth + 6;
+        if (anchor === 'middle') pillX = rel.labelPos.x - pillWidth / 2;
+
+        g.appendChild(createSvgEl('rect', {
+          x: pillX,
+          y: rel.labelPos.y - 12,
+          width: pillWidth,
+          height: 17,
+          rx: 5,
+          fill: '#ffffff',
+          stroke: rel.color,
+          'stroke-width': 1
+        }));
+
+        const lbl = createSvgEl('text', {
+          x: rel.labelPos.x,
+          y: rel.labelPos.y,
+          'text-anchor': anchor,
+          fill: rel.color,
+          'font-family': 'JetBrains Mono, monospace',
+          'font-size': 10,
+          'font-weight': 700
+        });
+        lbl.textContent = rel.label;
+        g.appendChild(lbl);
+
+        layer.appendChild(g);
+      });
+    }
+
+    /**
+     * Interatividade: Seleciona uma entidade, destaca seus relacionamentos e atualiza o painel lateral
+     */
+    let selectedEntityId = null;
+
+    function selectEntity(entityId) {
+      if (selectedEntityId === entityId) {
+        clearSelection();
+        return;
+      }
+      selectedEntityId = entityId;
+      const ent = ENTITIES.find(e => e.id === entityId);
+      if (!ent) return;
+
+      // Descobre relacionamentos conectados e entidades vizinhas
+      const connectedRels = RELATIONSHIPS.filter(r => r.from === entityId || r.to === entityId);
+      const connectedEntityIds = new Set([entityId]);
+      connectedRels.forEach(r => {
+        connectedEntityIds.add(r.from);
+        connectedEntityIds.add(r.to);
+      });
+
+      // Aplica destaque visual no SVG
+      document.querySelectorAll('.entity-group').forEach(el => {
+        const id = el.getAttribute('data-entity');
+        if (connectedEntityIds.has(id)) {
+          el.classList.remove('dimmed');
+          if (id === entityId) el.classList.add('highlight-stroke');
+          else el.classList.remove('highlight-stroke');
+        } else {
+          el.classList.add('dimmed');
+          el.classList.remove('highlight-stroke');
+        }
+      });
+
+      document.querySelectorAll('.rel-group').forEach(el => {
+        const from = el.getAttribute('data-from');
+        const to = el.getAttribute('data-to');
+        if (from === entityId || to === entityId) {
+          el.classList.remove('dimmed');
+        } else {
+          el.classList.add('dimmed');
+        }
+      });
+
+      // Atualiza pílulas de navegação rápida
+      document.querySelectorAll('.entity-pill').forEach(btn => {
+        if (btn.getAttribute('data-id') === entityId) {
+          btn.classList.add('bg-blue-600', 'text-white', 'border-blue-600');
+          btn.classList.remove('bg-slate-100', 'text-slate-700', 'border-slate-200');
+        } else {
+          btn.classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+          btn.classList.add('bg-slate-100', 'text-slate-700', 'border-slate-200');
+        }
+      });
+
+      // Preenche o painel lateral
+      document.getElementById('btn-clear-selection').classList.remove('hidden');
+      document.getElementById('insp-title').textContent = `Tabela: ${ent.name}`;
+      document.getElementById('insp-desc').textContent = `${ent.domain} • ${ent.columns.length} atributos definidos no schema MySQL 8.0.`;
+      document.getElementById('insp-rule').textContent = ent.rule;
+
+      const relList = document.getElementById('insp-rels');
+      relList.innerHTML = '';
+      connectedRels.forEach(r => {
+        const li = document.createElement('li');
+        li.className = 'p-2 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2';
+        li.innerHTML = `
+          <div>
+            <div class="font-mono-code font-semibold text-slate-800">${r.from} → ${r.to}</div>
+            <div class="text-[11px] text-slate-500 font-mono-code">${r.id}</div>
+          </div>
+          <span class="px-2 py-0.5 rounded font-mono-code font-bold text-[11px] ${r.cardinality === '1:1' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}">
+            ${r.cardinality}
+          </span>
+        `;
+        relList.appendChild(li);
+      });
+
+      document.getElementById('insp-details').classList.remove('hidden');
+    }
+
+    function clearSelection() {
+      selectedEntityId = null;
+      document.querySelectorAll('.entity-group').forEach(el => {
+        el.classList.remove('dimmed', 'highlight-stroke');
+      });
+      document.querySelectorAll('.rel-group').forEach(el => {
+        el.classList.remove('dimmed');
+      });
+      document.querySelectorAll('.entity-pill').forEach(btn => {
+        btn.classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+        btn.classList.add('bg-slate-100', 'text-slate-700', 'border-slate-200');
+      });
+
+      document.getElementById('btn-clear-selection').classList.add('hidden');
+      document.getElementById('insp-title').textContent = 'Visão Geral do Schema';
+      document.getElementById('insp-desc').innerHTML =
+        'Passe o mouse ou clique sobre qualquer uma das <strong>10 entidades</strong> no diagrama ao lado para isolar suas chaves estrangeiras, destacar suas cardinalidades e visualizar a justificativa de modelagem para explicar ao avaliador.';
+      document.getElementById('insp-details').classList.add('hidden');
+    }
+
+    /**
+     * Popula os botões de acesso rápido no painel lateral
+     */
+    function renderQuickPills() {
+      const container = document.getElementById('quick-entity-pills');
+      container.innerHTML = '';
+      ENTITIES.forEach(ent => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('data-id', ent.id);
+        btn.className = 'entity-pill px-2.5 py-1 rounded-lg text-xs font-mono-code font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:border-blue-400 transition cursor-pointer';
+        btn.textContent = ent.name;
+        btn.addEventListener('click', () => selectEntity(ent.id));
+        container.appendChild(btn);
+      });
+    }
+
+    /**
+     * Controles de Zoom
+     */
+    let currentZoom = 1;
+    function applyZoom() {
+      const stage = document.getElementById('svg-stage');
+      const svg = document.getElementById('der-svg');
+      svg.style.width = `${1600 * currentZoom}px`;
+      svg.style.height = `${1020 * currentZoom}px`;
+      document.getElementById('zoom-label').textContent = `${Math.round(currentZoom * 100)}%`;
+    }
+
+    function fitZoomToViewport() {
+      const wrapper = document.getElementById('canvas-wrapper');
+      const availableW = wrapper.clientWidth - 24;
+      if (availableW > 300 && availableW < 1600) {
+        currentZoom = Math.max(0.45, Math.min(1, Number((availableW / 1600).toFixed(2))));
+      } else {
+        currentZoom = 1;
+      }
+      applyZoom();
+    }
+
+    /**
+     * Exportação vetorial SVG -> PNG 2x (3200x2040 px) com download automático
+     */
+    function exportDiagramToPNG() {
+      // Garante que nenhuma entidade esteja esmaecida na exportação
+      if (selectedEntityId) clearSelection();
+
+      const svgEl = document.getElementById('der-svg');
+      const serializer = new XMLSerializer();
+      let svgString = serializer.serializeToString(svgEl);
+
+      // Garante namespace XML válido
+      if (!svgString.match(/^<svg[^>]+xmlns="http:\/\/www\.w3\.org\/2000\/svg"/)) {
+        svgString = svgString.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+      }
+
+      const scale = 2; // Alta resolução 3200x2040 para slides e entrega
+      const width = 1600 * scale;
+      const height = 1020 * scale;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+
+      const img = new Image();
+      const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(svgBlob);
+
+      img.onload = function () {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        URL.revokeObjectURL(url);
+
+        canvas.toBlob(function (blob) {
+          const downloadLink = document.createElement('a');
+          downloadLink.href = URL.createObjectURL(blob);
+          downloadLink.download = 'DER_Final_TecnoVarejo.png';
+          document.body.appendChild(downloadLink);
+          downloadLink.click();
+          document.body.removeChild(downloadLink);
+        }, 'image/png');
+      };
+
+      img.src = url;
+    }
+
+    // Inicialização
+    window.addEventListener('DOMContentLoaded', () => {
+      renderEntities();
+      renderRelationships();
+      renderQuickPills();
+      fitZoomToViewport();
+
+      document.getElementById('der-svg').addEventListener('click', () => clearSelection());
+      document.getElementById('btn-clear-selection').addEventListener('click', () => clearSelection());
+
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        currentZoom = Math.min(1.6, Number((currentZoom + 0.1).toFixed(2)));
+        applyZoom();
+      });
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        currentZoom = Math.max(0.4, Number((currentZoom - 0.1).toFixed(2)));
+        applyZoom();
+      });
+      document.getElementById('btn-zoom-reset').addEventListener('click', () => fitZoomToViewport());
+
+      document.getElementById('btn-export-png').addEventListener('click', exportDiagramToPNG);
+      document.getElementById('btn-print-pdf').addEventListener('click', () => {
+        if (selectedEntityId) clearSelection();
+        window.print();
+      });
+    });
+  </script>
+</body>
+</html>
